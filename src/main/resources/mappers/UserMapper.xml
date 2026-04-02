@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.green.greengram.application.user.UserMapper">
+    <!-- 인터페이스에 있는 메소드와 연결. 메소드명은 id랑 같다. -->
+
+    <insert id="signUp" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO USER
+        SET uid = #{uid}
+        , upw = #{upw}
+        , nm = #{nm}
+        , pic = #{pic}
+    </insert>
+
+    <insert id="signUpOAuth" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user
+        SET uid = #{email}
+        , upw = #{upw}
+        , nm = #{nm}
+        , pic = #{pic}
+        , email = #{email}
+        , provider = #{provider}
+        , provider_id = #{providerId}
+    </insert>
+
+    <select id="findByProviderAndProviderId"
+            resultType="com.green.greengram.application.user.model.UserUpdDto">
+        SELECT id, uid, upw, nm, pic, email, provider, provider_id AS providerId
+        FROM user
+        WHERE provider = #{provider}
+        AND provider_id = #{providerId}
+    </select>
+
+    <select id="findByUid">
+        SELECT id, uid, upw, nm, pic, created_at
+        FROM USER
+        WHERE uid = #{uid}
+    </select>
+    <select id="findProfileUser">
+        SELECT u.id, u.pic, u.created_at, u.uid, u.nm,
+            count(DISTINCT f.id) AS feedCount,
+            ( SELECT COUNT(*)
+            FROM feed_like fl
+            JOIN feed f2 ON f2.id = fl.feed_id
+            WHERE f2.user_id = u.id ) AS allFeedLikeCount,
+            COUNT(DISTINCT follower.from_user_id,follower.to_user_id) AS followerCount,
+            COUNT(DISTINCT following.from_user_id,following.to_user_id) AS followingCount,
+            MAX(DISTINCT if(follower.from_user_id = #{signedUserId}, 1, 0)) +
+            MAX(DISTINCT if(following.to_user_id = #{signedUserId}, 2, 0)) AS followState
+        FROM user u
+        LEFT JOIN feed f
+            ON f.user_id = u.id
+
+        LEFT JOIN user_follow follower
+        ON follower.to_user_id = u.id
+
+        LEFT JOIN user_follow following
+        ON following.from_user_id = u.id
+        WHERE u.id = #{profileUserId}
+    </select>
+    <select id="findById">
+        SELECT id, uid, upw, nm, pic, created_at
+        FROM USER
+        WHERE id = #{id}
+    </select>
+    <update id="updUser">
+        UPDATE user
+        SET
+        <choose>
+            <when test="upw != null">
+                upw = #{upw}
+            </when>
+            <when test="nm != null">
+                nm = #{nm}
+            </when>
+            <when test="pic != null">
+                <choose>
+                    <when test="pic == '' ">
+                        pic = null
+                    </when>
+                    <otherwise>
+                        pic = #{pic}
+                    </otherwise>
+                </choose>
+            </when>
+        </choose>
+        WHERE id = #{id}
+    </update>
+
+</mapper>
